@@ -12,6 +12,7 @@ import {
   simulate,
   AutomationRule,
   replenish,
+  finishShopDay,
 } from "./domain";
 interface Game extends State {
   buy: (id: string, n: number) => void;
@@ -25,6 +26,7 @@ interface Game extends State {
     attempts: number,
     seed: number,
   ) => { rejected: number };
+  finishShopDay: (observedSales: Record<string, number>, attempts: number) => void;
   addRule: (r: AutomationRule) => void;
   updateProduct: (id: string, patch: Partial<Game["products"][number]>) => void;
   addProduct: (p: Game["products"][number]) => void;
@@ -53,6 +55,8 @@ export const useGame = create<Game>()(
         set(out.state);
         return { rejected: out.rejected };
       },
+      finishShopDay: (observedSales, attempts) =>
+        set((s) => finishShopDay(s, observedSales, attempts)),
       addRule: (r) =>
         set((s) => ({
           ...s,

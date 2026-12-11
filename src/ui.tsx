@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useGame } from "./store";
 import { financials, progress } from "./domain";
+import ShopScene from "./features/dashboard/ShopScene";
 import {
   Bar,
   BarChart,
@@ -15,7 +16,6 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Boxes,
-  Building2,
   ChartNoAxesCombined,
   ChevronDown,
   CircleHelp,
@@ -52,6 +52,7 @@ const nav = [
   ["Настройки", Settings],
 ] as const;
 export default function App() {
+  const shopDayRunner = useRef<(() => Promise<void>) | null>(null);
   const [active, setActive] = useState("Обзор"),
     [notice, setNotice] = useState(""),
     [query, setQuery] = useState(""),
@@ -72,15 +73,17 @@ export default function App() {
     }
   };
   const labels = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
-  const chart = labels.map((day, i) => ({
-    day,
-    Выручка:
-      game.transactions
-        .filter((t) => t.type === "sale" && t.gameDay === game.gameDay - i)
-        .reduce((a, t) => a + t.totalAmount / 100, 0) ||
-      [12400, 17600, 14200, 23100, 19200, 27200, 21800][i],
-    План: [10500, 13600, 14800, 16600, 18400, 21200, 20000][i],
-  }));
+  const chart = labels.map((day, i) => {
+    const dayNumber = game.gameDay - 6 + i;
+    const sales = game.transactions.filter(
+      (t) => t.type === "sale" && t.gameDay === dayNumber,
+    );
+    return {
+      day,
+      Выручка: sales.reduce((a, t) => a + t.totalAmount / 100, 0),
+      Себестоимость: sales.reduce((a, t) => a + (t.cogs ?? 0) / 100, 0),
+    };
+  });
   const section = () => {
     switch (active) {
       case "Товары":
@@ -114,6 +117,8 @@ export default function App() {
             chart={chart}
             onAction={action}
             onModal={setModal}
+            shopDayRunner={shopDayRunner}
+            onNotice={toast}
           />
         );
     }
@@ -221,9 +226,7 @@ export default function App() {
             </div>
             <button
               className="primary"
-              onClick={() =>
-                active === "Обзор" ? setModal("simulation") : setActive("Обзор")
-              }
+              onClick={() => active === "Обзор" ? void shopDayRunner.current?.() : setActive("Обзор")}
             >
               <Play size={16} />
               {active === "Обзор" ? "Симулировать день" : "На главную"}
@@ -258,12 +261,16 @@ function Dashboard({
   chart,
   onAction,
   onModal,
+  shopDayRunner,
+  onNotice,
 }: {
   game: any;
   f: any;
   chart: any[];
   onAction: (fn: () => void) => void;
   onModal: (s: string) => void;
+  shopDayRunner: React.MutableRefObject<(() => Promise<void>) | null>;
+  onNotice: (message: string) => void;
 }) {
   return (
     <>
@@ -307,10 +314,10 @@ function Dashboard({
                   <span /> Эта неделя
                 </span>
               </div>
-              <p>Выручка и план по дням</p>
+              <p>Выручка и себестоимость по игровым дням</p>
             </div>
             <button className="ghost" onClick={() => onModal("simulation")}>
-              Симуляция <Play size={14} />
+              Несколько дней <Play size={14} />
             </button>
           </div>
           <div className="chart-wrap">
@@ -365,53 +372,7 @@ function Dashboard({
             </strong>
           </div>
         </section>
-        <section className="card store-card">
-          <div className="card-head">
-            <div>
-              <h2>Твой магазин</h2>
-              <p>Небольшой, но уже свой</p>
-            </div>
-            <span className="open-pill">
-              <i /> Открыт
-            </span>
-          </div>
-          <div className="store-art">
-            <div className="sun" />
-            <div className="awning">
-              <i />
-              <i />
-              <i />
-              <i />
-              <i />
-              <i />
-              <i />
-            </div>
-            <div className="shop-front">
-              <div className="sign">ЗЕЛЁНЫЙ УГОЛ</div>
-              <div className="window">
-                <div className="shelf s1" />
-                <div className="shelf s2" />
-                <div className="jar j1" />
-                <div className="jar j2" />
-                <div className="jar j3" />
-              </div>
-              <div className="door">
-                <span />
-              </div>
-            </div>
-            <div className="plant p1" />
-            <div className="plant p2" />
-          </div>
-          <div className="store-foot">
-            <span>
-              <Building2 size={15} /> {game.stores.length} точка
-            </span>
-            <span>
-              Киоск · Уровень{" "}
-              {game.stage === "kiosk" ? 1 : game.stage === "shop" ? 2 : 3}
-            </span>
-          </div>
-        </section>
+        <ShopScene game={game} onBulkSimulation={() => onModal("simulation")} onNotice={onNotice} runnerRef={shopDayRunner} />
         <section className="card inventory-card">
           <div className="card-head">
             <div>

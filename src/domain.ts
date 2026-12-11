@@ -189,6 +189,41 @@ export function sale(s: State, productId: string, quantity = 1): State {
     ],
   };
 }
+/** Selects one in-stock SKU by its current demand weight. random must be in [0, 1). */
+export function chooseCustomerProduct(
+  s: State,
+  random: number,
+): Product | undefined {
+  const available = s.products.filter((p) => p.stock > 0);
+  if (!available.length) return undefined;
+  const weights = available.map((p) => Math.max(0.01, p.demandScore));
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let point = Math.min(0.999999999, Math.max(0, random)) * total;
+  for (let i = 0; i < available.length; i++) {
+    point -= weights[i];
+    if (point < 0) return available[i];
+  }
+  return available[available.length - 1];
+}
+/** Completes a visual shop day after its individual sales have been committed. */
+export function finishShopDay(
+  s: State,
+  observedSales: Record<string, number>,
+  attempts: number,
+): State {
+  let next = s;
+  for (const product of s.products) {
+    const observed = Math.max(
+      0.05,
+      Math.min(
+        1,
+        (observedSales[product.id] ?? 0) / Math.max(1, attempts * 0.2),
+      ),
+    );
+    next = adapt(next, product.id, observed);
+  }
+  return { ...next, gameDay: s.gameDay + 1 };
+}
 export function withdraw(s: State, storeId: string, amount: number): State {
   const st = s.stores.find((x) => x.id === storeId);
   if (
