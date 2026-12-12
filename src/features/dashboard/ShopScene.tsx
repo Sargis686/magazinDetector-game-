@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowDownToLine,
@@ -47,7 +46,9 @@ export default function ShopScene({
   onNotice: (message: string) => void;
   runnerRef: React.MutableRefObject<(() => Promise<void>) | null>;
 }) {
-  const [selectedStoreId, setSelectedStoreId] = useState(game.stores[0]?.id ?? "");
+  const [selectedStoreId, setSelectedStoreId] = useState(
+    game.stores[0]?.id ?? "",
+  );
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState<{
@@ -58,10 +59,9 @@ export default function ShopScene({
   const [flashProduct, setFlashProduct] = useState("");
   const busyRef = useRef(false);
 
-  const currentStore = game.stores.find((store) => store.id === selectedStoreId) ?? game.stores[0];
-  const products = game.products.filter(
-    (p) => p.storeId === currentStore?.id,
-  );
+  const currentStore =
+    game.stores.find((store) => store.id === selectedStoreId) ?? game.stores[0];
+  const products = game.products.filter((p) => p.storeId === currentStore?.id);
   const stockedProducts = products.filter((p) => p.stock > 0).slice(0, 8);
   const latestTransaction = game.transactions[0];
 
@@ -114,7 +114,9 @@ export default function ShopScene({
         await pause(320);
 
         const state = useGame.getState();
-        const activeStoreId = state.stores.find((store) => store.id === currentStore?.id)?.id;
+        const activeStoreId = state.stores.find(
+          (store) => store.id === currentStore?.id,
+        )?.id;
 
         // Покупатели выбирают товары только из магазина на сцене.
         const activeStoreProducts = state.products.filter(
@@ -130,8 +132,7 @@ export default function ShopScene({
           ? activeStoreProducts.findIndex((p) => p.id === selected.id)
           : -1;
 
-        const shelfX =
-          shelfIndex < 0 ? 35 : 18 + (shelfIndex % 4) * 12;
+        const shelfX = shelfIndex < 0 ? 35 : 18 + (shelfIndex % 4) * 12;
 
         setCustomer({
           id: i,
@@ -198,7 +199,6 @@ export default function ShopScene({
       aria-label="Игровая сцена магазина"
     >
       <div className="card-head shop-game-head">
-        
         <div>
           <div className="shop-title-row">
             <span className="shop-heading-icon">
@@ -224,7 +224,9 @@ export default function ShopScene({
                 onChange={(event) => setSelectedStoreId(event.target.value)}
               >
                 {game.stores.map((store) => (
-                  <option key={store.id} value={store.id}>{store.name}</option>
+                  <option key={store.id} value={store.id}>
+                    {store.name}
+                  </option>
                 ))}
               </select>
             </label>
@@ -234,8 +236,9 @@ export default function ShopScene({
           </button>
         </div>
       </div>
-
+ 
       <div className={`shop-world stage-${game.stage}`}>
+    
         <div className="world-window">
           <span />
           <span />

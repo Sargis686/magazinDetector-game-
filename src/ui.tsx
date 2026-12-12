@@ -277,6 +277,7 @@ function Dashboard({
 }) {
   return (
     <>
+
       <div className="stats-grid">
         <Stat
           icon={Wallet}
@@ -372,6 +373,19 @@ function Dashboard({
             </strong>
           </div>
         </section>
+             <img
+      src="/images/shop.png"
+      alt="StoreFlow — магазин"
+      className="dashboard-shop-image"
+      style={{
+    width: "100%",
+    maxWidth: "530px",
+    height: "auto",
+    borderRadius: "20px",
+    objectFit: "cover",
+    boxShadow: "0 8px 24px rgba(0,0,0,0.12)",
+  }}
+    />
         <ShopScene game={game} onBulkSimulation={() => onModal("simulation")} onNotice={onNotice} runnerRef={shopDayRunner} />
         <section className="card inventory-card">
           <div className="card-head">
