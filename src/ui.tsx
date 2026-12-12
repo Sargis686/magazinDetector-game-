@@ -23,9 +23,9 @@ import {
   Home,
   Leaf,
   Package,
-  // Play,
+  
   Plus,
-  Play,
+ 
   Receipt,
   RotateCcw,
   Settings,
@@ -227,11 +227,11 @@ export default function App() {
                   : "Управляйте магазином и развивайте своё дело."}
               </p>
             </div>
-            {active === "Обзор" && (
+            {/* {active === "Обзор" && (
               <button className="primary" onClick={() => void shopDayRunner.current?.()}>
                 <Play size={16} /> Симулировать день
               </button>
-            )}
+            )} */}
           </div>
           {section()}
           <footer>
@@ -386,7 +386,7 @@ function Dashboard({
     boxShadow: "0 8px 24px rgba(0,0,0,0.12)",
   }}
     />
-        <ShopScene game={game} onBulkSimulation={() => onModal("simulation")} onNotice={onNotice} runnerRef={shopDayRunner} />
+        <ShopScene shopDayRunner={shopDayRunner} game={game} onBulkSimulation={() => onModal("simulation")} onNotice={onNotice} runnerRef={shopDayRunner} />
         <section className="card inventory-card">
           <div className="card-head">
             <div>

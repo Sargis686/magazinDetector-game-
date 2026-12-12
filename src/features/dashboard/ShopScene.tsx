@@ -10,6 +10,7 @@ import {
   Store,
   Users,
   Wallet,
+  Play
 } from "lucide-react";
 import { chooseCustomerProduct, Product } from "../../domain";
 import { useGame } from "../../store";
@@ -40,15 +41,18 @@ export default function ShopScene({
   onBulkSimulation,
   onNotice,
   runnerRef,
+    shopDayRunner,
 }: {
   game: Game;
   onBulkSimulation: () => void;
   onNotice: (message: string) => void;
   runnerRef: React.MutableRefObject<(() => Promise<void>) | null>;
+    shopDayRunner: React.MutableRefObject<(() => Promise<void>) | null>;
 }) {
   const [selectedStoreId, setSelectedStoreId] = useState(
     game.stores[0]?.id ?? "",
   );
+    const [active, setActive] = useState("Обзор");
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState<{
@@ -204,7 +208,7 @@ export default function ShopScene({
             <span className="shop-heading-icon">
               <Store size={17} />
             </span>
-            <h2>Магазин в работе</h2>
+            <h2>Магазин в работе</h2>wee
             <span className="open-pill">
               <i /> Открыт
             </span>
@@ -231,6 +235,11 @@ export default function ShopScene({
               </select>
             </label>
           )}
+            {active === "Обзор" && (
+              <button className="primary" onClick={() => void shopDayRunner.current?.()}>
+                <Play size={16} /> Симулировать день
+              </button>
+            )}
           <button className="ghost" onClick={onBulkSimulation}>
             <Users size={15} /> Несколько дней
           </button>
