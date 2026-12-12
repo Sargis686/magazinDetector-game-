@@ -17,11 +17,37 @@ describe('Финансовые операции', () => {
     expect(poor.products[0].stock).toBe(22);
     expect(poor.transactions).toHaveLength(0);
   });
+  it('не использует общий баланс сети для закупки из кассы другой точки', () => {
+    const base = seedState();
+    const secondStore = { ...base.stores[0], id: 'store-2', name: 'Вторая точка', cashBalance: 0 };
+    const multi = {
+      ...base,
+      stores: [{ ...base.stores[0], cashBalance: 100 }, secondStore],
+      products: base.products.map((item) => item.id === 'p-1' ? { ...item, storeId: secondStore.id } : item),
+    };
+    expect(financials(multi).storeCash).toBe(100);
+    expect(() => purchase(multi, 'p-1', 1)).toThrow(/Вторая точка/);
+    expect(multi.products.find((item) => item.id === 'p-1')?.stock).toBe(22);
+  });
   it('успешно проводит продажу с COGS', () => {
     const s=seedState(), n=sale(s,'p-1',2);
     expect(n.products[0].stock).toBe(20);
     expect(n.stores[0].cashBalance).toBe(2565800);
     expect(n.transactions[0].cogs).toBe(37000);
+  });
+  it('проводит продажу и записывает кассу именно магазина товара', () => {
+    const base = seedState();
+    const other = { ...base.stores[0], id: 'store-2', name: 'Вторая точка', cashBalance: 7500 };
+    const multi = {
+      ...base,
+      stores: [base.stores[0], other],
+      products: base.products.map((item) => item.id === 'p-1' ? { ...item, storeId: other.id } : item),
+    };
+    const result = sale(multi, 'p-1');
+    expect(result.stores[0].cashBalance).toBe(base.stores[0].cashBalance);
+    expect(result.stores[1].cashBalance).toBe(40400);
+    expect(result.transactions[0].storeId).toBe('store-2');
+    expect(result.transactions[0].cashBefore).toBe(7500);
   });
   it('отклоняет продажу при нехватке остатка атомарно', () => {
     const s=seedState(), empty={...s,products:s.products.map(x=>({...x,stock:0}))};
@@ -33,6 +59,14 @@ describe('Финансовые операции', () => {
     const n=withdraw(seedState(),'store-1',10000);
     expect(n.ownerBalance).toBe(10000);
     expect(financials(n).expenses).toBe(0);
+  });
+  it('списывает вывод владельца с указанного магазина', () => {
+    const base = seedState();
+    const other = { ...base.stores[0], id: 'store-2', cashBalance: 90000 };
+    const result = withdraw({ ...base, stores: [base.stores[0], other] }, 'store-2', 20000);
+    expect(result.stores[0].cashBalance).toBe(base.stores[0].cashBalance);
+    expect(result.stores[1].cashBalance).toBe(70000);
+    expect(result.transactions[0].storeId).toBe('store-2');
   });
   it('проводит операционный расход и включает его в расходы', () => {
     const n=expense(seedState(),'store-1',5000,'Аренда');
@@ -87,7 +121,56 @@ describe('Спрос, автоматизация и прогресс', () => {
     s={...s,transactions:Array.from({length:30},(_,i)=>({id:String(i),type:'sale' as const,storeId:'store-1',unitPrice:100,totalAmount:100,cogs:50,cashBefore:5000000,cashAfter:5000100,gameDay:1,timestamp:''})),stores:[{...s.stores[0],cashBalance:5000000}]};
     expect(progress(s).canExpand).toBe(true);
   });
+  it('считает прогресс киоска до цели открытия магазина', () => {
+    const s = { ...seedState(), transactions: salesHistory(29) };
+    const p = progress(s);
+    expect(p.goalTitle).toBe('Превратить киоск в магазин');
+    expect(p.requiredSales).toBe(30);
+    expect(p.requiredCash).toBe(5000000);
+    expect(p.salesPercent).toBe(97);
+    expect(p.salesRemaining).toBe(1);
+    expect(p.canAdvance).toBe(false);
+  });
+  it('после перехода в магазин считает новую цель по 100 продажам', () => {
+    const base = { ...seedState(), transactions: salesHistory(30), stage: 'shop' as const };
+    const p = progress(base);
+    expect(p.goalTitle).toBe('Развить сеть');
+    expect(p.requiredSales).toBe(100);
+    expect(p.requiredCash).toBe(15000000);
+    expect(p.salesPercent).toBe(30);
+    expect(p.salesRemaining).toBe(70);
+    expect(p.canAdvance).toBe(false);
+    const ready = progress({
+      ...base,
+      transactions: salesHistory(100),
+      stores: [{ ...base.stores[0], cashBalance: 15000000 }],
+    });
+    expect(ready.salesPercent).toBe(100);
+    expect(ready.salesRemaining).toBe(0);
+    expect(ready.canAdvance).toBe(true);
+  });
+  it('на этапе сети сообщает о максимуме, не меняя баланс и этап', () => {
+    const s = { ...seedState(), transactions: salesHistory(100), stage: 'chain' as const };
+    const cashBefore = s.stores[0].cashBalance;
+    const p = progress(s);
+    expect(p.goalTitle).toBe('Максимальный этап достигнут');
+    expect(p.hasNextStage).toBe(false);
+    expect(p.nextStage).toBeNull();
+    expect(p.salesPercent).toBeNull();
+    expect(p.salesRemaining).toBeNull();
+    expect(p.canAdvance).toBe(false);
+    expect(s.stores[0].cashBalance).toBe(cashBefore);
+    expect(s.stage).toBe('chain');
+  });
 });
+
+function salesHistory(count: number) {
+  return Array.from({ length: count }, (_, i) => ({
+    id: String(i), type: 'sale' as const, storeId: 'store-1', unitPrice: 100,
+    totalAmount: 100, cogs: 50, cashBefore: 5000000, cashAfter: 5000100,
+    gameDay: 1, timestamp: '',
+  }));
+}
 
 it('сохраняет и восстанавливает состояние в версионированном LocalStorage', () => {
   useGame.getState().reset(); useGame.getState().buy('p-1',2);

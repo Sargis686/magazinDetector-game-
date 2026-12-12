@@ -23,8 +23,9 @@ import {
   Home,
   Leaf,
   Package,
-  Play,
+  // Play,
   Plus,
+  Play,
   Receipt,
   RotateCcw,
   Settings,
@@ -113,6 +114,7 @@ export default function App() {
         return (
           <Dashboard
             game={game}
+            p={p}
             f={f}
             chart={chart}
             onAction={action}
@@ -196,8 +198,9 @@ export default function App() {
             <button className="day-chip">
               <span className="live-dot" /> Магазин открыт
             </button>
-            <button className="cash-chip" onClick={() => setActive("Финансы")}>
+          <button className="cash-chip" onClick={() => setActive("Финансы")} aria-label={`Деньги всей сети: ${money(f.storeCash)}`}>
               <Wallet size={16} />
+            Деньги сети&nbsp;
               {money(f.storeCash)}
             </button>
             <button className="user-chip">
@@ -224,13 +227,11 @@ export default function App() {
                   : "Управляйте магазином и развивайте своё дело."}
               </p>
             </div>
-            <button
-              className="primary"
-              onClick={() => active === "Обзор" ? void shopDayRunner.current?.() : setActive("Обзор")}
-            >
-              <Play size={16} />
-              {active === "Обзор" ? "Симулировать день" : "На главную"}
-            </button>
+            {active === "Обзор" && (
+              <button className="primary" onClick={() => void shopDayRunner.current?.()}>
+                <Play size={16} /> Симулировать день
+              </button>
+            )}
           </div>
           {section()}
           <footer>
@@ -257,6 +258,7 @@ export default function App() {
 }
 function Dashboard({
   game,
+  p,
   f,
   chart,
   onAction,
@@ -265,6 +267,7 @@ function Dashboard({
   onNotice,
 }: {
   game: any;
+  p: ReturnType<typeof progress>;
   f: any;
   chart: any[];
   onAction: (fn: () => void) => void;
@@ -277,7 +280,7 @@ function Dashboard({
       <div className="stats-grid">
         <Stat
           icon={Wallet}
-          label="Деньги в кассе"
+          label="Деньги сети"
           value={money(f.storeCash)}
           change="стартовый баланс + операции"
           tint="mint"
@@ -316,9 +319,6 @@ function Dashboard({
               </div>
               <p>Выручка и себестоимость по игровым дням</p>
             </div>
-            <button className="ghost" onClick={() => onModal("simulation")}>
-              Несколько дней <Play size={14} />
-            </button>
           </div>
           <div className="chart-wrap">
             <ResponsiveContainer width="100%" height="100%">
@@ -419,60 +419,40 @@ function Dashboard({
           {game.products.every((x: any) => x.stock >= 20) && (
             <div className="empty">Запасов хватает — отличная работа!</div>
           )}
-          <button className="wide-link" onClick={() => onModal("purchase")}>
-            Перейти к закупкам <ArrowUpRight size={15} />
-          </button>
         </section>
         <section className="card progress-card">
           <div className="card-head">
             <div>
-              <h2>Следующая цель</h2>
+              <h2>{p.hasNextStage ? "Следующая цель" : "Этапы бизнеса"}</h2>
               <p>
-                {game.stage === "kiosk"
-                  ? "Открой уютную лавку"
-                  : "Расти дальше"}
+                {p.hasNextStage
+                  ? game.stage === "kiosk" ? "Открой уютную лавку" : "Открой торговую сеть"
+                  : "Финальный этап развития"}
               </p>
             </div>
             <span className="goal-icon">
               <Sparkles size={17} />
             </span>
           </div>
-          <div className="goal-title">
-            {game.stage === "kiosk"
-              ? "Превратить киоск в магазин"
-              : "Развить сеть"}
-          </div>
-          <div className="goal-line">
-            <span>Продажи</span>
-            <b>
-              {Math.min(
-                100,
-                Math.round(
-                  (game.transactions.filter((t: any) => t.type === "sale")
-                    .length /
-                    (game.stage === "kiosk" ? 30 : 100)) *
-                    100,
-                ),
-              )}
-              %
-            </b>
-          </div>
-          <div className="progress-bar">
-            <i
-              style={{
-                width: `${Math.min(100, (game.transactions.filter((t: any) => t.type === "sale").length / (game.stage === "kiosk" ? 30 : 100)) * 100)}%`,
-              }}
-            />
-          </div>
-          <div className="goal-desc">
-            Ещё{" "}
-            {Math.max(
-              0,
-              (game.stage === "kiosk" ? 30 : 100) -
-                game.transactions.filter((t: any) => t.type === "sale").length,
-            )}{" "}
-            успешных продаж до нового этапа.
-          </div>
+          <div className="goal-title">{p.goalTitle}</div>
+          {p.hasNextStage ? (
+            <>
+              <div className="goal-line">
+                <span>Продажи · {p.sales} / {p.requiredSales}</span>
+                <b>{p.salesPercent}%</b>
+              </div>
+              <div className="progress-bar">
+                <i style={{ width: `${p.salesPercent}%` }} />
+              </div>
+              <div className="goal-desc">
+                Ещё {p.salesRemaining} успешных продаж до нового этапа.
+              </div>
+            </>
+          ) : (
+            <div className="goal-desc">
+              Новые точки можно открывать по условиям расширения.
+            </div>
+          )}
           <button
             className="wide-link"
             onClick={() =>
@@ -484,7 +464,7 @@ function Dashboard({
             }
           >
             <Plus size={15} /> Открыть новую точку{" "}
-            <span className="locked">ПОСЛЕ 30 ПРОДАЖ</span>
+            <span className="locked">{game.stage === "chain" ? `ПОСЛЕ ${p.requiredSales} ПРОДАЖ` : "ПОСЛЕ ОТКРЫТИЯ СЕТИ"}</span>
           </button>
         </section>
       </div>
@@ -513,7 +493,7 @@ function Stat({
       <strong>{value}</strong>
       <span className="stat-change">
         <i />{" "}
-        {label === "Деньги в кассе" ? "стартовый баланс + операции" : change}
+        {label === "Деньги сети" ? "сумма касс всех магазинов" : change}
       </span>
       <div className="sparkline">
         <svg viewBox="0 0 88 30" preserveAspectRatio="none">
@@ -568,6 +548,7 @@ function Products({
           <thead>
             <tr>
               <th>ТОВАР</th>
+              <th>МАГАЗИН</th>
               <th>КАТЕГОРИЯ</th>
               <th>ЗАПАС</th>
               <th>ЗАКУПКА</th>
@@ -587,6 +568,7 @@ function Products({
                     <strong>{x.name}</strong>
                   </div>
                 </td>
+                <td>{game.stores.find((store: any) => store.id === x.storeId)?.name ?? "—"}</td>
                 <td>
                   <span className="category-pill">{x.category}</span>
                 </td>
@@ -661,11 +643,12 @@ function Transactions({
   query: string;
 }) {
   const rows = game.transactions
-    .filter((t: any) =>
-      `${t.type} ${t.metadata || ""} ${game.products.find((x: any) => x.id === t.productId)?.name || ""}`
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-    )
+    .filter((t: any) => {
+      const productName = game.products.find((x: any) => x.id === t.productId)?.name || "";
+      const storeName = game.stores.find((x: any) => x.id === t.storeId)?.name || "";
+      return `${t.type} ${t.metadata || ""} ${productName} ${storeName}`
+        .toLowerCase().includes(query.toLowerCase());
+    })
     .slice(0, 50);
   const names: any = {
     sale: "Продажа",
@@ -694,6 +677,7 @@ function Transactions({
           <thead>
             <tr>
               <th>ОПЕРАЦИЯ</th>
+              <th>МАГАЗИН</th>
               <th>ТОВАР / ДЕТАЛИ</th>
               <th>КОЛ-ВО</th>
               <th>ДЕНЬ</th>
@@ -708,6 +692,7 @@ function Transactions({
                 <td>
                   <span className={`tx-pill ${t.type}`}>{names[t.type]}</span>
                 </td>
+                <td>{game.stores.find((x: any) => x.id === t.storeId)?.name || "Магазин удалён"}</td>
                 <td>
                   {game.products.find((x: any) => x.id === t.productId)?.name ||
                     t.metadata ||
@@ -802,6 +787,19 @@ function Finance({
             Закупка создаёт запас и уменьшает кассу, но не считается расходом до
             продажи товара.
           </p>
+        </div>
+        <div className="store-balances">
+          <h3>Деньги по магазинам</h3>
+          {game.stores.map((store: any) => (
+            <div className="setting-row" key={store.id}>
+              <span>{store.name}</span>
+              <b>{money(store.cashBalance)}</b>
+            </div>
+          ))}
+          <div className="setting-row">
+            <span>Всего в сети</span>
+            <b>{money(f.storeCash)}</b>
+          </div>
         </div>
       </section>
       <section className="card">
@@ -1067,67 +1065,67 @@ function Progress({
           </p>
         </div>
       </div>
-      <div className="requirements">
-        <div>
+      {p.hasNextStage ? (
+        <>
+          <div className="requirements">
+            <div>
+              <div>
+                <span>Продажи</span>
+                <b>{p.sales} / {p.requiredSales} · {p.salesPercent}%</b>
+              </div>
+              <div className="progress-bar">
+                <i style={{ width: `${p.salesPercent}%` }} />
+              </div>
+            </div>
+            <div>
+              <div>
+                <span>Деньги сети</span>
+                <b>{money(p.cash)} / {money(p.requiredCash)}</b>
+              </div>
+              <div className="progress-bar">
+                <i style={{ width: `${Math.min(100, (p.cash / p.requiredCash) * 100)}%` }} />
+              </div>
+            </div>
+          </div>
+          <div className="unlock-row">
+            <div>
+              <Sparkles size={18} />
+              <span>
+                <b>Новая ступень</b>
+                <small>{game.stage === "kiosk" ? "Категории, автоматизация и статус магазина" : "Новые точки и общий обзор бизнеса"}</small>
+              </span>
+            </div>
+            <button
+              className="primary"
+              disabled={!p.canAdvance}
+              onClick={() => onAction(() => {
+                if (!p.canAdvance) return;
+                if (game.stage === "kiosk")
+                  useGame.setState({ stage: "shop", stores: game.stores.map((s: any) => ({ ...s, type: "shop" })) });
+                else game.addStore();
+              })}
+            >
+              {p.canAdvance ? "Перейти на следующий этап" : "Продолжайте продажи"}
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="unlock-row">
           <div>
-            <span>Продажи</span>
-            <b>
-              {p.sales} / {p.requiredSales}
-            </b>
+            <Sparkles size={18} />
+            <span>
+              <b>Максимальный этап достигнут</b>
+              <small>Торговая сеть открыта. Можно продолжить расширение новыми точками.</small>
+            </span>
           </div>
-          <div className="progress-bar">
-            <i
-              style={{
-                width: `${Math.min(100, (p.sales / p.requiredSales) * 100)}%`,
-              }}
-            />
-          </div>
+          <button className="primary" disabled={!p.canExpand} onClick={() => onAction(() => {
+            if (!p.canExpand) throw Error("Условия открытия новой точки ещё не выполнены.");
+            game.addStore();
+          })}>
+            {p.canExpand ? "Открыть новую точку" : "Продолжайте развивать сеть"}
+          </button>
         </div>
-        <div>
-          <div>
-            <span>Деньги в кассе</span>
-            <b>
-              {money(p.cash)} / {money(p.requiredCash)}
-            </b>
-          </div>
-          <div className="progress-bar">
-            <i
-              style={{
-                width: `${Math.min(100, (p.cash / p.requiredCash) * 100)}%`,
-              }}
-            />
-          </div>
-        </div>
-      </div>
-      <div className="unlock-row">
-        <div>
-          <Sparkles size={18} />
-          <span>
-            <b>Новая ступень</b>
-            <small>
-              {game.stage === "kiosk"
-                ? "Категории, автоматизация и статус магазина"
-                : "Новые точки и общий обзор бизнеса"}
-            </small>
-          </span>
-        </div>
-        <button
-          className="primary"
-          disabled={!p.canExpand}
-          onClick={() =>
-            onAction(() => {
-              if (game.stage === "kiosk")
-                useGame.setState({
-                  stage: "shop",
-                  stores: game.stores.map((s: any) => ({ ...s, type: "shop" })),
-                });
-              else game.addStore();
-            })
-          }
-        >
-          {p.canExpand ? "Перейти на следующий этап" : "Продолжайте продажи"}
-        </button>
-      </div>
+      )}
     </section>
   );
 }
@@ -1261,6 +1259,7 @@ function Modal({
   onAction: (fn: () => void) => void;
 }) {
   const [product, setProduct] = useState(game.products[0]?.id || ""),
+    [storeId, setStoreId] = useState(game.stores[0]?.id || ""),
     [amount, setAmount] = useState(
       kind === "simulation" ? "5" : kind === "new-product" ? "" : "10",
     ),
@@ -1270,6 +1269,7 @@ function Modal({
     [title, setTitle] = useState(""),
     [category, setCategory] = useState("Продукты"),
     [price, setPrice] = useState("");
+  const selectedProduct = game.products.find((item: any) => item.id === product);
   const submit = () => {
     const q = Number(amount);
     onAction(() => {
@@ -1282,9 +1282,9 @@ function Modal({
           target: Math.max(q + 1, Number(attempts)),
           enabled: true,
         });
-      else if (kind === "withdraw") game.take(game.stores[0].id, q * 100);
+      else if (kind === "withdraw") game.take(storeId, q * 100);
       else if (kind === "expense")
-        game.spend(game.stores[0].id, q * 100, title || "Операционный расход");
+        game.spend(storeId, q * 100, title || "Операционный расход");
       else if (kind === "new-product") {
         const n = Number(price) * 100;
         if (!title || !Number.isFinite(n) || n <= 0)
@@ -1297,7 +1297,7 @@ function Modal({
           sellingPrice: n,
           stock: 0,
           demandScore: 0.5,
-          storeId: game.stores[0].id,
+          storeId,
         });
       } else {
         const res = game.runSimulation(
@@ -1365,8 +1365,23 @@ function Modal({
             >
               {game.products.map((x: any) => (
                 <option key={x.id} value={x.id}>
-                  {x.name} · остаток {x.stock}
+                  {x.name} · {game.stores.find((store: any) => store.id === x.storeId)?.name ?? "без магазина"} · остаток {x.stock}
                 </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {kind === "purchase" && selectedProduct && (
+          <div className="field-hint" role="status">
+            Оплата из кассы «{game.stores.find((store: any) => store.id === selectedProduct.storeId)?.name ?? "магазина товара"}»: {money(game.stores.find((store: any) => store.id === selectedProduct.storeId)?.cashBalance ?? 0)}.
+          </div>
+        )}
+        {(kind === "expense" || kind === "withdraw" || kind === "new-product") && (
+          <label className="field">
+            Магазин
+            <select value={storeId} onChange={(event) => setStoreId(event.target.value)}>
+              {game.stores.map((store: any) => (
+                <option key={store.id} value={store.id}>{store.name} · {money(store.cashBalance)}</option>
               ))}
             </select>
           </label>

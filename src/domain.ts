@@ -127,10 +127,13 @@ export function purchase(s: State, productId: string, quantity: number): State {
   const p = s.products.find((x) => x.id === productId);
   if (!p || !Number.isInteger(quantity) || quantity <= 0)
     throw Error("Проверьте товар и количество.");
-  const store = s.stores.find((x) => x.id === p.storeId)!;
+  const store = s.stores.find((x) => x.id === p.storeId);
+  if (!store) throw Error("Для товара не найден магазин. Проверьте его карточку.");
   const total = p.purchasePrice * quantity;
   if (store.cashBalance < total)
-    throw Error("Недостаточно денег в кассе для закупки.");
+    throw Error(
+      `В кассе магазина «${store.name}» недостаточно денег: нужно ${formatRubles(total)}, доступно ${formatRubles(store.cashBalance)}. Уменьшите количество или пополните кассу этой точки.`,
+    );
   return {
     ...s,
     stores: s.stores.map((x) =>
@@ -161,7 +164,8 @@ export function sale(s: State, productId: string, quantity = 1): State {
   if (!p || !Number.isInteger(quantity) || quantity <= 0)
     throw Error("Проверьте товар и количество.");
   if (p.stock < quantity) throw Error("Недостаточно товара на складе.");
-  const store = s.stores.find((x) => x.id === p.storeId)!;
+  const store = s.stores.find((x) => x.id === p.storeId);
+  if (!store) throw Error("Для товара не найден магазин. Проверьте его карточку.");
   const total = p.sellingPrice * quantity;
   return {
     ...s,
@@ -189,6 +193,12 @@ export function sale(s: State, productId: string, quantity = 1): State {
     ],
   };
 }
+const formatRubles = (kopecks: number) =>
+  new Intl.NumberFormat("ru-RU", {
+    style: "currency",
+    currency: "RUB",
+    maximumFractionDigits: 0,
+  }).format(kopecks / 100);
 /** Selects one in-stock SKU by its current demand weight. random must be in [0, 1). */
 export function chooseCustomerProduct(
   s: State,
@@ -423,16 +433,27 @@ export function simulate(s: State, days: number, attempts: number, seed = 7) {
 }
 export function progress(s: State) {
   const sales = s.transactions.filter((t) => t.type === "sale").length;
-  const next =
-    s.stage === "kiosk"
-      ? { sales: 30, cash: 5000000 }
-      : { sales: 100, cash: 15000000 };
+  const targets = {
+    kiosk: { title: "Превратить киоск в магазин", nextStage: "shop" as const, sales: 30, cash: 5000000 },
+    shop: { title: "Развить сеть", nextStage: "chain" as const, sales: 100, cash: 15000000 },
+    chain: { title: "Максимальный этап достигнут", nextStage: null, sales: 100, cash: 15000000 },
+  };
+  const target = targets[s.stage];
   const cash = s.stores.reduce((a, x) => a + x.cashBalance, 0);
+  const canExpand = sales >= target.sales && cash >= target.cash;
+  const hasNextStage = target.nextStage !== null;
   return {
     sales,
     cash,
-    requiredSales: next.sales,
-    requiredCash: next.cash,
-    canExpand: sales >= next.sales && cash >= next.cash,
+    requiredSales: target.sales,
+    requiredCash: target.cash,
+    goalTitle: target.title,
+    nextStage: target.nextStage,
+    hasNextStage,
+    salesRemaining: hasNextStage ? Math.max(0, target.sales - sales) : null,
+    salesPercent: hasNextStage ? Math.min(100, Math.round((sales / target.sales) * 100)) : null,
+    canAdvance: hasNextStage && canExpand,
+    // Keep the existing branch-opening condition at the chain stage.
+    canExpand,
   };
 }

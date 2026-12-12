@@ -46,7 +46,7 @@ export const useGame = create<Game>()(
             next = replenish(next, rule).state;
           return next;
         }),
-      take: (_id, n) => set((s) => withdraw(s, s.stores[0].id, n)),
+      take: (id, n) => set((s) => withdraw(s, id, n)),
       spend: (id, n, label) => set((s) => expense(s, id, n, label)),
       changeDemand: (id, n) => set((s) => adapt(s, id, n)),
       resetDemand: () => set((s) => resetAdaptation(s)),
